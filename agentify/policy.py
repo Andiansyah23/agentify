@@ -8,7 +8,7 @@ from pathlib import Path, PurePosixPath
 import re
 from typing import Any
 
-from ethical_server_agent.config import CommandRule, PolicyConfig
+from agentify.config import CommandRule, PolicyConfig
 
 
 @dataclass(frozen=True)
@@ -24,10 +24,10 @@ _PROTECTED_EXACT_PREFIXES: tuple[str, ...] = (
     "/etc/gshadow",
     "/etc/sudoers",
     "/etc/sudoers.d",
-    "/etc/ethical-server-agent",
-    "/opt/ethical-server-agent",
-    "/var/log/ethical-server-agent",
-    "/var/backups/ethical-server-agent",
+    "/etc/agentify",
+    "/opt/agentify",
+    "/var/log/agentify",
+    "/var/backups/agentify",
     "/etc/ssl/private",
 )
 

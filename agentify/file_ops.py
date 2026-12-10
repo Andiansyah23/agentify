@@ -13,8 +13,8 @@ import stat
 import tempfile
 from typing import Any
 
-from ethical_server_agent.policy import PolicyEngine
-from ethical_server_agent.redactor import redact_text
+from agentify.policy import PolicyEngine
+from agentify.redactor import redact_text
 
 
 class FileOperationError(PermissionError):
@@ -27,7 +27,7 @@ class FileValidationError(ValueError):
 
 def _atomic_write_bytes(target: Path, content_bytes: bytes, mode: int | None = None) -> None:
     parent = target.parent
-    fd, tmp_name = tempfile.mkstemp(prefix=".esa_tmp_", dir=str(parent))
+    fd, tmp_name = tempfile.mkstemp(prefix=".agentify_tmp_", dir=str(parent))
     tmp_path = Path(tmp_name)
     try:
         with os.fdopen(fd, "wb") as fh:

@@ -5,12 +5,12 @@ import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from ethical_server_agent.approvals import (
+from agentify.approvals import (
     ApprovalIntegrityError,
     ApprovalQueue,
     ApprovalStateError,
 )
-from ethical_server_agent.notifier import send_webhook_notification
+from agentify.notifier import send_webhook_notification
 
 
 class TestApprovalQueueAndNotifier(unittest.TestCase):
@@ -163,7 +163,7 @@ class TestApprovalQueueAndNotifier(unittest.TestCase):
         self.assertTrue(ok)
         self.assertEqual(captured["url"], "https://hooks.example.com/alert")
         self.assertEqual(captured["body"]["request_id"], rec.request_id)
-        self.assertIn("sudo server-agent-approve inspect", captured["body"]["command_hint"])
+        self.assertIn("sudo agentify-approve inspect", captured["body"]["command_hint"])
         self.assertNotIn("SUPER_SECRET_CONTENT", json.dumps(captured["body"]))
 
 

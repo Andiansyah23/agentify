@@ -12,7 +12,7 @@ import sqlite3
 from typing import Any
 import uuid
 
-from ethical_server_agent.redactor import redact_text
+from agentify.redactor import redact_text
 
 
 class ApprovalIntegrityError(Exception):

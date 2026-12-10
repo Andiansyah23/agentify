@@ -9,10 +9,10 @@ from pathlib import Path
 from typing import Any, Mapping
 
 
-DEFAULT_POLICY_PATH = "/etc/ethical-server-agent/policy.json"
-DEFAULT_STATE_DIR = "/var/lib/ethical-server-agent"
-DEFAULT_LOG_DIR = "/var/log/ethical-server-agent"
-DEFAULT_BACKUP_DIR = "/var/backups/ethical-server-agent"
+DEFAULT_POLICY_PATH = "/etc/agentify/policy.json"
+DEFAULT_STATE_DIR = "/var/lib/agentify"
+DEFAULT_LOG_DIR = "/var/log/agentify"
+DEFAULT_BACKUP_DIR = "/var/backups/agentify"
 
 
 @dataclass(frozen=True)
@@ -26,10 +26,10 @@ class RuntimePaths:
     def from_env(cls, env: Mapping[str, str] | None = None) -> "RuntimePaths":
         source = os.environ if env is None else env
         return cls(
-            policy_path=Path(source.get("ESA_POLICY_PATH", DEFAULT_POLICY_PATH)),
-            state_dir=Path(source.get("ESA_STATE_DIR", DEFAULT_STATE_DIR)),
-            log_dir=Path(source.get("ESA_LOG_DIR", DEFAULT_LOG_DIR)),
-            backup_dir=Path(source.get("ESA_BACKUP_DIR", DEFAULT_BACKUP_DIR)),
+            policy_path=Path(source.get("AGENTIFY_POLICY_PATH", DEFAULT_POLICY_PATH)),
+            state_dir=Path(source.get("AGENTIFY_STATE_DIR", DEFAULT_STATE_DIR)),
+            log_dir=Path(source.get("AGENTIFY_LOG_DIR", DEFAULT_LOG_DIR)),
+            backup_dir=Path(source.get("AGENTIFY_BACKUP_DIR", DEFAULT_BACKUP_DIR)),
         )
 
     @property
@@ -119,7 +119,7 @@ def _parse_positive_int(limits: Mapping[str, Any], key: str, default: int) -> in
 
 
 def load_policy(path: Path | str) -> PolicyConfig:
-    """Load and validate an ethical server-agent policy JSON file."""
+    """Load and validate an Agentify policy JSON file."""
     policy_path = Path(path)
     try:
         raw_text = policy_path.read_text(encoding="utf-8")

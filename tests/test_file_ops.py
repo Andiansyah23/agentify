@@ -2,14 +2,14 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from ethical_server_agent.config import PolicyConfig
-from ethical_server_agent.file_ops import (
+from agentify.config import PolicyConfig
+from agentify.file_ops import (
     FileOperationError,
     FileOps,
     FileValidationError,
     atomic_root_write_with_backup,
 )
-from ethical_server_agent.policy import PolicyEngine
+from agentify.policy import PolicyEngine
 
 
 class TestFileOps(unittest.TestCase):

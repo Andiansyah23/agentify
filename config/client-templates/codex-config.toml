@@ -1,4 +1,4 @@
 # Tambahkan ke ~/.codex/config.toml di laptop kamu
-[mcp_servers.ubuntu-server]
+[mcp_servers.agentify]
 command = "ssh"
-args = ["-T", "-o", "BatchMode=yes", "my-ubuntu-agent"]
+args = ["-T", "-o", "BatchMode=yes", "agentify-server"]

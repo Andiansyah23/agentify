@@ -11,17 +11,17 @@ import subprocess
 import sys
 from typing import Callable, TextIO
 
-from ethical_server_agent.approvals import (
+from agentify.approvals import (
     ApprovalIntegrityError,
     ApprovalQueue,
     ApprovalStateError,
 )
-from ethical_server_agent.audit import AuditLogger, verify_audit_log
-from ethical_server_agent.config import RuntimePaths, load_policy
-from ethical_server_agent.executor import build_sanitized_env
-from ethical_server_agent.file_ops import FileOps, atomic_root_write_with_backup
-from ethical_server_agent.policy import PolicyEngine
-from ethical_server_agent.redactor import redact_text
+from agentify.audit import AuditLogger, verify_audit_log
+from agentify.config import RuntimePaths, load_policy
+from agentify.executor import build_sanitized_env
+from agentify.file_ops import FileOps, atomic_root_write_with_backup
+from agentify.policy import PolicyEngine
+from agentify.redactor import redact_text
 
 
 CommandRunner = Callable[[list[str], str | None, int], subprocess.CompletedProcess[bytes]]
@@ -104,8 +104,8 @@ def run_cli(
     actor = f"admin:{admin_user or _default_admin_user()}"
 
     parser = argparse.ArgumentParser(
-        prog="server-agent-approve",
-        description="Human-in-the-loop approver CLI for Ethical Server-Agent root requests.",
+        prog="agentify-approve",
+        description="Human-in-the-loop approver CLI for Agentify root requests.",
     )
     sub = parser.add_subparsers(dest="subcommand", required=True)
 

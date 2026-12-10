@@ -3,8 +3,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from ethical_server_agent.config import CommandRule, PolicyConfig
-from ethical_server_agent.policy import PolicyEngine
+from agentify.config import CommandRule, PolicyConfig
+from agentify.policy import PolicyEngine
 
 
 def _make_policy(read_dirs: list[str], write_dirs: list[str], root_write_dirs: list[str]) -> PolicyConfig:
@@ -65,10 +65,10 @@ class TestPolicyEngine(unittest.TestCase):
             "/etc/gshadow",
             "/etc/sudoers",
             "/etc/sudoers.d/99-agent",
-            "/etc/ethical-server-agent/policy.json",
-            "/opt/ethical-server-agent/bin/server-agent-mcp",
-            "/var/log/ethical-server-agent/admin-audit.jsonl",
-            "/var/backups/ethical-server-agent/nginx.bak",
+            "/etc/agentify/policy.json",
+            "/opt/agentify/bin/agentify-mcp",
+            "/var/log/agentify/admin-audit.jsonl",
+            "/var/backups/agentify/nginx.bak",
             "/etc/ssl/private/server.key",
             str(self.workspace / ".ssh" / "id_ed25519"),
             str(self.workspace / ".ssh" / "authorized_keys"),
@@ -180,12 +180,12 @@ class TestPolicyEngine(unittest.TestCase):
         self.assertFalse(bad_apt.allowed)
 
         ok_chown = self.engine.check_root_command(
-            ["chown", "server-agent:server-agent", str(self.workspace / "app.py")], None
+            ["chown", "agentify:agentify", str(self.workspace / "app.py")], None
         )
         self.assertTrue(ok_chown.allowed)
 
         bad_chown = self.engine.check_root_command(
-            ["chown", "server-agent:server-agent", str(self.outside / "file.txt")], None
+            ["chown", "agentify:agentify", str(self.outside / "file.txt")], None
         )
         self.assertFalse(bad_chown.allowed)
 

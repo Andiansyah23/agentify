@@ -1,12 +1,12 @@
 {
   "mcpServers": {
-    "ubuntu-server": {
+    "agentify": {
       "command": "ssh",
       "args": [
         "-T",
         "-o",
         "BatchMode=yes",
-        "my-ubuntu-agent"
+        "agentify-server"
       ]
     }
   }

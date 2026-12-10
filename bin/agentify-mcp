@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from ethical_server_agent.mcp_server import main
+from agentify.mcp_server import main
 
 if __name__ == "__main__":
     raise SystemExit(main())

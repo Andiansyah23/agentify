@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from ethical_server_agent.audit import (
+from agentify.audit import (
     GENESIS_HASH,
     AuditLogger,
     read_audit_tail,

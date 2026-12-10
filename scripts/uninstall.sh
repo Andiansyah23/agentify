@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# Ethical Server-Agent — Interactive Uninstaller (preserves audit logs & backups by default)
+# Agentify — Interactive Uninstaller (preserves audit logs & backups by default)
 
 set -euo pipefail
 
-APP_USER="server-agent"
-INSTALL_DIR="/opt/ethical-server-agent"
-CONFIG_DIR="/etc/ethical-server-agent"
-STATE_DIR="/var/lib/ethical-server-agent"
-LOG_DIR="/var/log/ethical-server-agent"
-BACKUP_DIR="/var/backups/ethical-server-agent"
+APP_USER="agentify"
+INSTALL_DIR="/opt/agentify"
+CONFIG_DIR="/etc/agentify"
+STATE_DIR="/var/lib/agentify"
+LOG_DIR="/var/log/agentify"
+BACKUP_DIR="/var/backups/agentify"
 
 if [[ "${EUID}" -ne 0 ]]; then
   echo "[ERROR] Jalankan uninstaller dengan sudo: sudo bash scripts/uninstall.sh" >&2
@@ -23,12 +23,12 @@ confirm() {
   [[ "${reply}" == "y" || "${reply}" == "Y" ]]
 }
 
-echo "Ethical Server-Agent Uninstaller"
+echo "Agentify Uninstaller"
 echo "Audit logs (${LOG_DIR}) dan backups (${BACKUP_DIR}) dipertahankan secara default."
 
-if confirm "Hapus kode aplikasi (${INSTALL_DIR}) dan symlink /usr/local/bin/server-agent-approve?"; then
+if confirm "Hapus kode aplikasi (${INSTALL_DIR}) dan symlink /usr/local/bin/agentify-approve?"; then
   rm -rf "${INSTALL_DIR}"
-  rm -f /usr/local/bin/server-agent-approve
+  rm -f /usr/local/bin/agentify-approve
   echo "[OK] Kode aplikasi dihapus."
 fi
 

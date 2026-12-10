@@ -5,13 +5,13 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from ethical_server_agent.approvals import ApprovalQueue
-from ethical_server_agent.audit import AuditLogger, verify_audit_log
-from ethical_server_agent.config import CommandRule, PolicyConfig
-from ethical_server_agent.executor import NonRootExecutor
-from ethical_server_agent.file_ops import FileOps
-from ethical_server_agent.mcp_server import MCPDispatcher, StdioMCPServer
-from ethical_server_agent.policy import PolicyEngine
+from agentify.approvals import ApprovalQueue
+from agentify.audit import AuditLogger, verify_audit_log
+from agentify.config import CommandRule, PolicyConfig
+from agentify.executor import NonRootExecutor
+from agentify.file_ops import FileOps
+from agentify.mcp_server import MCPDispatcher, StdioMCPServer
+from agentify.policy import PolicyEngine
 
 
 class TestMCPServer(unittest.TestCase):
@@ -188,7 +188,7 @@ class TestMCPServer(unittest.TestCase):
                     "name": "request_root_file_write",
                     "arguments": {
                         "target_path": "/etc/sudoers",
-                        "content": "server-agent ALL=(ALL) NOPASSWD:ALL\n",
+                        "content": "agentify ALL=(ALL) NOPASSWD:ALL\n",
                         "reason": "escalate",
                     },
                 },

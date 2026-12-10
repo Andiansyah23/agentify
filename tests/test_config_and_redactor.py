@@ -3,8 +3,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from ethical_server_agent.config import PolicyConfig, RuntimePaths, load_policy
-from ethical_server_agent.redactor import redact_obj, redact_text
+from agentify.config import PolicyConfig, RuntimePaths, load_policy
+from agentify.redactor import redact_obj, redact_text
 
 
 class TestConfigAndRedactor(unittest.TestCase):
@@ -93,10 +93,10 @@ class TestConfigAndRedactor(unittest.TestCase):
     def test_runtime_paths_from_env(self):
         paths = RuntimePaths.from_env(
             {
-                "ESA_POLICY_PATH": "/tmp/p.json",
-                "ESA_STATE_DIR": "/tmp/state",
-                "ESA_LOG_DIR": "/tmp/logs",
-                "ESA_BACKUP_DIR": "/tmp/backups",
+                "AGENTIFY_POLICY_PATH": "/tmp/p.json",
+                "AGENTIFY_STATE_DIR": "/tmp/state",
+                "AGENTIFY_LOG_DIR": "/tmp/logs",
+                "AGENTIFY_BACKUP_DIR": "/tmp/backups",
             }
         )
         self.assertEqual(paths.policy_path, Path("/tmp/p.json"))

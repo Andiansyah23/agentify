@@ -1,5 +1,5 @@
 {
-  "description": "Default Ethical Server-Agent policy for Ubuntu 20.04+ / Debian 11+ servers",
+  "description": "Default Agentify ethical policy for Ubuntu 20.04+ / Debian 11+ servers",
   "default_cwd": "/srv/projects",
   "allowed_read_paths": [
     "/srv/projects",

@@ -10,8 +10,8 @@ import socket
 import subprocess
 from typing import Any
 
-from ethical_server_agent.policy import PolicyEngine
-from ethical_server_agent.redactor import redact_text
+from agentify.policy import PolicyEngine
+from agentify.redactor import redact_text
 
 
 class CommandDeniedError(PermissionError):

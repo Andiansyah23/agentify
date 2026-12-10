@@ -6,8 +6,8 @@ import json
 import urllib.request
 from typing import Callable
 
-from ethical_server_agent.approvals import ApprovalRecord
-from ethical_server_agent.redactor import redact_text
+from agentify.approvals import ApprovalRecord
+from agentify.redactor import redact_text
 
 
 def send_webhook_notification(
@@ -34,13 +34,13 @@ def send_webhook_notification(
         "reason": redact_text(record.reason),
         "fingerprint_short": record.fingerprint[:12],
         "expires_at": record.expires_at,
-        "command_hint": f"sudo server-agent-approve inspect {record.request_id}",
+        "command_hint": f"sudo agentify-approve inspect {record.request_id}",
     }
     data = json.dumps(payload).encode("utf-8")
     req = urllib.request.Request(
         webhook_url,
         data=data,
-        headers={"Content-Type": "application/json", "User-Agent": "ethical-server-agent/0.1"},
+        headers={"Content-Type": "application/json", "User-Agent": "agentify/0.1"},
         method="POST",
     )
     opener = urlopen_fn or urllib.request.urlopen

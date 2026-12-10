@@ -10,7 +10,7 @@ import os
 from pathlib import Path
 from typing import Any
 
-from ethical_server_agent.redactor import redact_obj, redact_text
+from agentify.redactor import redact_obj, redact_text
 
 try:
     import fcntl

@@ -1,13 +1,13 @@
 {
   "mcp": {
-    "ubuntu-server": {
+    "agentify": {
       "type": "local",
       "command": [
         "ssh",
         "-T",
         "-o",
         "BatchMode=yes",
-        "my-ubuntu-agent"
+        "agentify-server"
       ],
       "enabled": true
     }

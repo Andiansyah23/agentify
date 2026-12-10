@@ -7,14 +7,14 @@ from pathlib import Path
 import sys
 from typing import Any, Callable, TextIO
 
-from ethical_server_agent import __version__
-from ethical_server_agent.approvals import ApprovalQueue
-from ethical_server_agent.audit import AuditLogger, read_audit_tail
-from ethical_server_agent.config import RuntimePaths, load_policy
-from ethical_server_agent.executor import CommandDeniedError, NonRootExecutor
-from ethical_server_agent.file_ops import FileOperationError, FileOps, FileValidationError
-from ethical_server_agent.notifier import send_webhook_notification
-from ethical_server_agent.policy import PolicyEngine
+from agentify import __version__
+from agentify.approvals import ApprovalQueue
+from agentify.audit import AuditLogger, read_audit_tail
+from agentify.config import RuntimePaths, load_policy
+from agentify.executor import CommandDeniedError, NonRootExecutor
+from agentify.file_ops import FileOperationError, FileOps, FileValidationError
+from agentify.notifier import send_webhook_notification
+from agentify.policy import PolicyEngine
 
 
 SUPPORTED_PROTOCOL_VERSIONS = ("2025-06-18", "2025-03-26", "2024-11-05")
@@ -235,7 +235,7 @@ class MCPDispatcher:
                 {
                     "protocolVersion": negotiated,
                     "capabilities": {"tools": {}},
-                    "serverInfo": {"name": "ethical-server-agent", "version": __version__},
+                    "serverInfo": {"name": "agentify", "version": __version__},
                     "instructions": (
                         "This server enforces strict privilege separation. "
                         "Call get_policy_summary first to see allowed paths and commands. "
@@ -379,8 +379,8 @@ class MCPDispatcher:
                         "request_id": rec.request_id,
                         "fingerprint_short": rec.fingerprint[:12],
                         "expires_at": rec.expires_at,
-                        "admin_command": f"sudo server-agent-approve inspect {rec.request_id}",
-                        "approve_command": f"sudo server-agent-approve approve {rec.request_id}",
+                        "admin_command": f"sudo agentify-approve inspect {rec.request_id}",
+                        "approve_command": f"sudo agentify-approve approve {rec.request_id}",
                         "webhook_sent": notified,
                         "message": "Queued for human admin approval. Do not retry automatically; wait for admin decision and check get_approval_status.",
                     }
@@ -439,8 +439,8 @@ class MCPDispatcher:
                         "fingerprint_short": rec.fingerprint[:12],
                         "expires_at": rec.expires_at,
                         "diff_preview": diff_preview[:4000],
-                        "admin_command": f"sudo server-agent-approve inspect {rec.request_id}",
-                        "approve_command": f"sudo server-agent-approve approve {rec.request_id}",
+                        "admin_command": f"sudo agentify-approve inspect {rec.request_id}",
+                        "approve_command": f"sudo agentify-approve approve {rec.request_id}",
                         "webhook_sent": notified,
                     }
                 )
@@ -519,7 +519,7 @@ def main() -> int:
     try:
         policy = load_policy(paths.policy_path)
     except ValueError as exc:
-        sys.stderr.write(f"[ethical-server-agent] Policy configuration error: {exc}\n")
+        sys.stderr.write(f"[agentify] Policy configuration error: {exc}\n")
         return 2
 
     engine = PolicyEngine(policy)

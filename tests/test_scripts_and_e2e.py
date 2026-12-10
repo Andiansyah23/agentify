@@ -7,8 +7,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from ethical_server_agent.approver_cli import run_cli
-from ethical_server_agent.config import RuntimePaths
+from agentify.approver_cli import run_cli
+from agentify.config import RuntimePaths
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -20,7 +20,7 @@ class TestScriptsTemplatesAndE2E(unittest.TestCase):
         bootstrap_sh = REPO_ROOT / "scripts" / "bootstrap.sh"
         uninstall_sh = REPO_ROOT / "scripts" / "uninstall.sh"
 
-        for script in (install_sh, bootstrap_sh, uninstall_sh, REPO_ROOT / "bin" / "server-agent-mcp", REPO_ROOT / "bin" / "server-agent-approve"):
+        for script in (install_sh, bootstrap_sh, uninstall_sh, REPO_ROOT / "bin" / "agentify-mcp", REPO_ROOT / "bin" / "agentify-approve"):
             self.assertTrue(script.exists(), f"Missing {script}")
             raw = script.read_bytes()
             self.assertNotIn(b"\r\n", raw, f"{script.name} must use LF line endings for Ubuntu/Debian")
@@ -92,10 +92,10 @@ class TestScriptsTemplatesAndE2E(unittest.TestCase):
             env = dict(os.environ)
             env.update(
                 {
-                    "ESA_POLICY_PATH": str(policy_path),
-                    "ESA_STATE_DIR": str(state_dir),
-                    "ESA_LOG_DIR": str(log_dir),
-                    "ESA_BACKUP_DIR": str(backup_dir),
+                    "AGENTIFY_POLICY_PATH": str(policy_path),
+                    "AGENTIFY_STATE_DIR": str(state_dir),
+                    "AGENTIFY_LOG_DIR": str(log_dir),
+                    "AGENTIFY_BACKUP_DIR": str(backup_dir),
                 }
             )
 
@@ -132,7 +132,7 @@ class TestScriptsTemplatesAndE2E(unittest.TestCase):
             ]
             stdin_payload = "\n".join(json.dumps(m) for m in messages) + "\n"
             proc = subprocess.run(
-                [sys.executable, str(REPO_ROOT / "bin" / "server-agent-mcp")],
+                [sys.executable, str(REPO_ROOT / "bin" / "agentify-mcp")],
                 input=stdin_payload,
                 text=True,
                 capture_output=True,
@@ -142,7 +142,7 @@ class TestScriptsTemplatesAndE2E(unittest.TestCase):
             self.assertEqual(proc.returncode, 0, proc.stderr)
             responses = [json.loads(line) for line in proc.stdout.splitlines() if line.strip()]
             self.assertEqual(len(responses), 5)  # notification returns no reply
-            self.assertEqual(responses[0]["result"]["serverInfo"]["name"], "ethical-server-agent")
+            self.assertEqual(responses[0]["result"]["serverInfo"]["name"], "agentify")
             self.assertEqual(len(responses[1]["result"]["tools"]), 12)
             self.assertIn("direct non-root write", json.loads(responses[3]["result"]["content"][0]["text"])["content"])
 
@@ -176,7 +176,7 @@ class TestScriptsTemplatesAndE2E(unittest.TestCase):
                 }
             ) + "\n"
             proc2 = subprocess.run(
-                [sys.executable, str(REPO_ROOT / "bin" / "server-agent-mcp")],
+                [sys.executable, str(REPO_ROOT / "bin" / "agentify-mcp")],
                 input=status_msg,
                 text=True,
                 capture_output=True,

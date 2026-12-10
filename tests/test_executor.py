@@ -4,9 +4,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from ethical_server_agent.config import CommandRule, PolicyConfig
-from ethical_server_agent.executor import CommandDeniedError, NonRootExecutor
-from ethical_server_agent.policy import PolicyEngine
+from agentify.config import CommandRule, PolicyConfig
+from agentify.executor import CommandDeniedError, NonRootExecutor
+from agentify.policy import PolicyEngine
 
 
 class TestNonRootExecutor(unittest.TestCase):
@@ -37,19 +37,19 @@ class TestNonRootExecutor(unittest.TestCase):
         script = self.workspace / "emit.py"
         script.write_text(
             "import os\n"
-            "print('ENV_LEAK=' + os.environ.get('ESA_TEST_SUPER_SECRET', 'CLEAN'))\n"
+            "print('ENV_LEAK=' + os.environ.get('AGENTIFY_TEST_SUPER_SECRET', 'CLEAN'))\n"
             "print('Authorization: Bearer topsecret_tok_999')\n",
             encoding="utf-8",
         )
-        old = os.environ.get("ESA_TEST_SUPER_SECRET")
-        os.environ["ESA_TEST_SUPER_SECRET"] = "LEAKED_VALUE"
+        old = os.environ.get("AGENTIFY_TEST_SUPER_SECRET")
+        os.environ["AGENTIFY_TEST_SUPER_SECRET"] = "LEAKED_VALUE"
         try:
             res = self.executor.run_command([self.py_exe, str(script)], cwd=str(self.workspace))
         finally:
             if old is None:
-                os.environ.pop("ESA_TEST_SUPER_SECRET", None)
+                os.environ.pop("AGENTIFY_TEST_SUPER_SECRET", None)
             else:
-                os.environ["ESA_TEST_SUPER_SECRET"] = old
+                os.environ["AGENTIFY_TEST_SUPER_SECRET"] = old
 
         self.assertEqual(res["exit_code"], 0)
         self.assertIn("ENV_LEAK=CLEAN", res["stdout"])

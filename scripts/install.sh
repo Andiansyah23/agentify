@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
-# Ethical Ubuntu/Debian MCP Server-Agent — Consent-First Installer
+# Agentify — Ethical Ubuntu/Debian MCP Server-Agent Installer
 # Runs with explicit human approval, strict privilege separation, and post-install self-check.
 
 set -euo pipefail
 
-APP_USER="server-agent"
-APP_GROUP="server-agent"
-INSTALL_DIR="/opt/ethical-server-agent"
-CONFIG_DIR="/etc/ethical-server-agent"
+APP_USER="agentify"
+APP_GROUP="agentify"
+INSTALL_DIR="/opt/agentify"
+CONFIG_DIR="/etc/agentify"
 POLICY_FILE="${CONFIG_DIR}/policy.json"
-STATE_DIR="/var/lib/ethical-server-agent"
-LOG_DIR="/var/log/ethical-server-agent"
-BACKUP_DIR="/var/backups/ethical-server-agent"
+STATE_DIR="/var/lib/agentify"
+LOG_DIR="/var/log/agentify"
+BACKUP_DIR="/var/backups/agentify"
 WORKSPACE_DIR="/srv/projects"
 
 DRY_RUN=0
@@ -24,7 +24,7 @@ SOURCE_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 
 usage() {
   cat <<'EOF'
-Ethical Server-Agent Installer (Ubuntu / Debian)
+Agentify Installer (Ubuntu / Debian)
 
 Usage:
   sudo bash scripts/install.sh [options]
@@ -74,7 +74,7 @@ while [[ $# -gt 0 ]]; do
 done
 
 log() {
-  printf '[ethical-server-agent] %s\n' "$*"
+  printf '[agentify] %s\n' "$*"
 }
 
 die() {
@@ -84,7 +84,7 @@ die() {
 
 check_os_and_python() {
   if [[ ! -f /etc/os-release ]]; then
-    die "Cannot find /etc/os-release. This installer supports Ubuntu and Debian Linux only."
+    die "Cannot find /etc/os-release. Agentify supports Ubuntu and Debian Linux only."
   fi
   # shellcheck disable=SC1091
   source /etc/os-release
@@ -107,10 +107,10 @@ print_plan() {
   cat <<EOF
 
 ========================================================================
-  ETHICAL SERVER-AGENT — INSTALLATION PLAN & SECURITY BOUNDARIES
+  AGENTIFY — INSTALLATION PLAN & ETHICAL SECURITY BOUNDARIES
 ========================================================================
   1. Create unprivileged Linux user '${APP_USER}' (STRICTLY NO sudo/wheel).
-  2. Install read-only agent code to: ${INSTALL_DIR} (root:${APP_GROUP}, 0750)
+  2. Install read-only Agentify code: ${INSTALL_DIR} (root:${APP_GROUP}, 0750)
   3. Install read-only policy file:   ${POLICY_FILE} (root:${APP_GROUP}, 0640)
   4. Prepare approval queue dir:      ${STATE_DIR} (${APP_USER}:${APP_GROUP}, 0750)
   5. Prepare dual hash-chain logs:    ${LOG_DIR} (root:${APP_GROUP}, 0750)
@@ -118,14 +118,14 @@ print_plan() {
        - admin-audit.jsonl            (root:${APP_GROUP}, 0640 - read-only to agent)
   6. Prepare root backup directory:   ${BACKUP_DIR} (root:root, 0700)
   7. Prepare non-root workspace:      ${WORKSPACE_DIR} (${APP_USER}:${APP_GROUP}, 0750)
-  8. Install admin CLI symlink:       /usr/local/bin/server-agent-approve
+  8. Install admin CLI symlink:       /usr/local/bin/agentify-approve
   9. Lock agent SSH key with ForcedCommand (no-pty, no-port-forwarding).
 
   ETHICAL GUARANTEES:
    - Non-root workspace operations & allowlisted commands execute directly.
    - Root commands & root file edits ALWAYS require manual SSH approval:
-       sudo server-agent-approve inspect <request_id>
-       sudo server-agent-approve approve <request_id>
+       sudo agentify-approve inspect <request_id>
+       sudo agentify-approve approve <request_id>
    - Tier 0 destructive / credential-theft / self-escalation actions are
      permanently blocked even from entering the approval queue.
 ========================================================================
@@ -144,7 +144,7 @@ require_consent() {
   fi
 
   local reply=""
-  printf "Ketik 'YES' untuk menyetujui batas etika & melanjutkan instalasi: " > /dev/tty
+  printf "Ketik 'YES' untuk menyetujui batas etika & melanjutkan instalasi Agentify: " > /dev/tty
   IFS= read -r reply < /dev/tty
   if [[ "${reply}" != "YES" ]]; then
     log "Instalasi dibatalkan oleh pengguna. Tidak ada perubahan pada server."
@@ -166,7 +166,7 @@ collect_inputs() {
       WORKSPACE_DIR="${custom_ws}"
     fi
 
-    printf "Tempel SSH public key laptop kamu (mis. isi ~/.ssh/id_ed25519.pub, kosongkan untuk lewati dulu): " > /dev/tty
+    printf "Tempel SSH public key laptop kamu (mis. isi ~/.ssh/id_ed25519_agentify.pub, kosongkan untuk lewati dulu): " > /dev/tty
     IFS= read -r SSH_PUBKEY < /dev/tty || true
   fi
 }
@@ -192,7 +192,7 @@ install_ssh_key() {
     die "Format SSH public key tidak valid (harus diawali ssh-ed25519 / ssh-rsa / ecdsa-sha2-*)."
   fi
 
-  local forced_line="command=\"${INSTALL_DIR}/bin/server-agent-mcp\",no-pty,no-port-forwarding,no-X11-forwarding,no-agent-forwarding ${key}"
+  local forced_line="command=\"${INSTALL_DIR}/bin/agentify-mcp\",no-pty,no-port-forwarding,no-X11-forwarding,no-agent-forwarding ${key}"
   if grep -Fq "${key}" "${auth_keys}"; then
     log "SSH public key sudah terdaftar di ${auth_keys}."
   else
@@ -206,31 +206,31 @@ install_ssh_key() {
 run_self_check() {
   log "Menjalankan post-install security & MCP self-check..."
 
-  # 1. Confirm server-agent is NOT in sudo/wheel/adm/root groups
+  # 1. Confirm agentify is NOT in sudo/wheel/root groups
   if id -nG "${APP_USER}" | grep -Eq '\b(sudo|wheel|root)\b'; then
     die "SECURITY CHECK FAILED: ${APP_USER} must NEVER belong to sudo/wheel/root!"
   fi
   log "  [OK] User '${APP_USER}' tidak memiliki akses sudo/root."
 
-  # 2. Confirm server-agent CANNOT modify policy.json or /opt/ethical-server-agent
+  # 2. Confirm agentify CANNOT modify policy.json or /opt/agentify
   if su -s /bin/sh "${APP_USER}" -c "test -w '${POLICY_FILE}'" 2>/dev/null; then
     die "SECURITY CHECK FAILED: ${POLICY_FILE} must NOT be writable by ${APP_USER}!"
   fi
   if su -s /bin/sh "${APP_USER}" -c "test -w '${INSTALL_DIR}'" 2>/dev/null; then
     die "SECURITY CHECK FAILED: ${INSTALL_DIR} must NOT be writable by ${APP_USER}!"
   fi
-  log "  [OK] Policy & kode agent read-only terhadap '${APP_USER}'."
+  log "  [OK] Policy & kode Agentify read-only terhadap '${APP_USER}'."
 
-  # 3. Live MCP stdio handshake & tools/list smoke test as server-agent
+  # 3. Live MCP stdio handshake & tools/list smoke test as agentify
   local smoke_out
   smoke_out="$(printf '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05"}}\n{"jsonrpc":"2.0","id":2,"method":"tools/list"}\n' \
-    | su -s /bin/sh "${APP_USER}" -c "${INSTALL_DIR}/bin/server-agent-mcp")"
-  echo "${smoke_out}" | grep -q '"ethical-server-agent"' || die "MCP initialize smoke test failed!"
+    | su -s /bin/sh "${APP_USER}" -c "${INSTALL_DIR}/bin/agentify-mcp")"
+  echo "${smoke_out}" | grep -q '"agentify"' || die "MCP initialize smoke test failed!"
   echo "${smoke_out}" | grep -q '"request_root_command"' || die "MCP tools/list smoke test failed!"
   log "  [OK] MCP JSON-RPC stdio handshake & 12 tools aktif."
 
   # 4. Verify dual hash-chained audit logs
-  /usr/local/bin/server-agent-approve verify-audit >/dev/null
+  /usr/local/bin/agentify-approve verify-audit >/dev/null
   log "  [OK] Integritas hash-chain audit log terverifikasi."
 }
 
@@ -242,16 +242,16 @@ print_client_configs() {
   cat <<EOF
 
 ========================================================================
-  INSTALASI SELESAI! KONFIGURASI MULTI-CLIENT UNTUK LAPTOP KAMU
+  INSTALASI AGENTIFY SELESAI! KONFIGURASI MULTI-CLIENT UNTUK LAPTOP
 ========================================================================
 (Laptop kamu TIDAK butuh public IP — koneksi keluar via SSH terenkripsi)
 
 1) Tambahkan ke ~/.ssh/config di laptop:
 ------------------------------------------------------------------------
-Host my-ubuntu-agent
+Host agentify-server
     HostName ${server_ip}
     User ${APP_USER}
-    IdentityFile ~/.ssh/id_ed25519
+    IdentityFile ~/.ssh/id_ed25519_agentify
     IdentitiesOnly yes
     ServerAliveInterval 30
 # Jika server di balik NAT, ganti HostName dengan IP Tailscale, atau tambahkan:
@@ -261,26 +261,26 @@ Host my-ubuntu-agent
 ------------------------------------------------------------------------
 {
   "mcpServers": {
-    "ubuntu-server": {
+    "agentify": {
       "command": "ssh",
-      "args": ["-T", "-o", "BatchMode=yes", "my-ubuntu-agent"]
+      "args": ["-T", "-o", "BatchMode=yes", "agentify-server"]
     }
   }
 }
 
 3) Codex CLI (~/.codex/config.toml):
 ------------------------------------------------------------------------
-[mcp_servers.ubuntu-server]
+[mcp_servers.agentify]
 command = "ssh"
-args = ["-T", "-o", "BatchMode=yes", "my-ubuntu-agent"]
+args = ["-T", "-o", "BatchMode=yes", "agentify-server"]
 
 4) OpenCode (opencode.json):
 ------------------------------------------------------------------------
 {
   "mcp": {
-    "ubuntu-server": {
+    "agentify": {
       "type": "local",
-      "command": ["ssh", "-T", "-o", "BatchMode=yes", "my-ubuntu-agent"],
+      "command": ["ssh", "-T", "-o", "BatchMode=yes", "agentify-server"],
       "enabled": true
     }
   }
@@ -288,11 +288,11 @@ args = ["-T", "-o", "BatchMode=yes", "my-ubuntu-agent"]
 
 5) Perintah Admin Approval di Server (saat AI meminta akses root):
 ------------------------------------------------------------------------
-  sudo server-agent-approve list --status PENDING
-  sudo server-agent-approve inspect <request_id>
-  sudo server-agent-approve approve <request_id>
-  sudo server-agent-approve reject <request_id> --note "alasan"
-  sudo server-agent-approve verify-audit
+  sudo agentify-approve list --status PENDING
+  sudo agentify-approve inspect <request_id>
+  sudo agentify-approve approve <request_id>
+  sudo agentify-approve reject <request_id> --note "alasan"
+  sudo agentify-approve verify-audit
 ========================================================================
 EOF
 }
@@ -321,16 +321,16 @@ main() {
     log "User '${APP_USER}' already exists."
   fi
 
-  # Install immutable code under /opt/ethical-server-agent
-  install -d -m 0750 -o root -g "${APP_GROUP}" "${INSTALL_DIR}" "${INSTALL_DIR}/ethical_server_agent" "${INSTALL_DIR}/bin"
-  cp -a "${SOURCE_ROOT}/ethical_server_agent/." "${INSTALL_DIR}/ethical_server_agent/"
-  cp -a "${SOURCE_ROOT}/bin/server-agent-mcp" "${INSTALL_DIR}/bin/server-agent-mcp"
-  cp -a "${SOURCE_ROOT}/bin/server-agent-approve" "${INSTALL_DIR}/bin/server-agent-approve"
+  # Install immutable code under /opt/agentify
+  install -d -m 0750 -o root -g "${APP_GROUP}" "${INSTALL_DIR}" "${INSTALL_DIR}/agentify" "${INSTALL_DIR}/bin"
+  cp -a "${SOURCE_ROOT}/agentify/." "${INSTALL_DIR}/agentify/"
+  cp -a "${SOURCE_ROOT}/bin/agentify-mcp" "${INSTALL_DIR}/bin/agentify-mcp"
+  cp -a "${SOURCE_ROOT}/bin/agentify-approve" "${INSTALL_DIR}/bin/agentify-approve"
   chown -R "root:${APP_GROUP}" "${INSTALL_DIR}"
   find "${INSTALL_DIR}" -type d -exec chmod 0750 {} +
   find "${INSTALL_DIR}" -type f -exec chmod 0640 {} +
-  chmod 0750 "${INSTALL_DIR}/bin/server-agent-mcp" "${INSTALL_DIR}/bin/server-agent-approve"
-  ln -sf "${INSTALL_DIR}/bin/server-agent-approve" /usr/local/bin/server-agent-approve
+  chmod 0750 "${INSTALL_DIR}/bin/agentify-mcp" "${INSTALL_DIR}/bin/agentify-approve"
+  ln -sf "${INSTALL_DIR}/bin/agentify-approve" /usr/local/bin/agentify-approve
 
   # Install policy.json (preserve existing policy if already customized)
   install -d -m 0750 -o root -g "${APP_GROUP}" "${CONFIG_DIR}"
@@ -368,8 +368,8 @@ PYEOF
   install -d -m 0700 -o root -g root "${BACKUP_DIR}"
   install -d -m 0750 -o "${APP_USER}" -g "${APP_GROUP}" "${WORKSPACE_DIR}"
 
-  # Initialize SQLite database as server-agent so WAL ownership starts cleanly
-  su -s /bin/sh "${APP_USER}" -c "python3 -c 'import sys; sys.path.insert(0, \"${INSTALL_DIR}\"); from ethical_server_agent.approvals import ApprovalQueue; ApprovalQueue(\"${STATE_DIR}\")'"
+  # Initialize SQLite database as agentify so WAL ownership starts cleanly
+  su -s /bin/sh "${APP_USER}" -c "python3 -c 'import sys; sys.path.insert(0, \"${INSTALL_DIR}\"); from agentify.approvals import ApprovalQueue; ApprovalQueue(\"${STATE_DIR}\")'"
 
   install_ssh_key "${SSH_PUBKEY}"
   run_self_check

@@ -5,10 +5,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from ethical_server_agent.approvals import ApprovalQueue
-from ethical_server_agent.approver_cli import run_cli
-from ethical_server_agent.audit import verify_audit_log
-from ethical_server_agent.config import RuntimePaths
+from agentify.approvals import ApprovalQueue
+from agentify.approver_cli import run_cli
+from agentify.audit import verify_audit_log
+from agentify.config import RuntimePaths
 
 
 class TestApproverCLI(unittest.TestCase):
