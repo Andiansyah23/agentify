@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "ubuntu-server": {
+      "command": "ssh",
+      "args": [
+        "-T",
+        "-o",
+        "BatchMode=yes",
+        "my-ubuntu-agent"
+      ]
+    }
+  }
+}

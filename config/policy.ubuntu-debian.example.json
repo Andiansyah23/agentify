@@ -1,0 +1,108 @@
+{
+  "description": "Default Ethical Server-Agent policy for Ubuntu 20.04+ / Debian 11+ servers",
+  "default_cwd": "/srv/projects",
+  "allowed_read_paths": [
+    "/srv/projects",
+    "/var/log/nginx",
+    "/etc/nginx/sites-available",
+    "/etc/nginx/sites-enabled",
+    "/etc/systemd/system"
+  ],
+  "allowed_write_paths": [
+    "/srv/projects"
+  ],
+  "allowed_root_write_paths": [
+    "/etc/nginx/sites-available",
+    "/etc/systemd/system"
+  ],
+  "nonroot_allowlist": {
+    "ls": {"max_args": 16},
+    "stat": {"max_args": 12},
+    "cat": {"max_args": 12},
+    "head": {"max_args": 12},
+    "tail": {"max_args": 12},
+    "wc": {"max_args": 12},
+    "grep": {"max_args": 24},
+    "rg": {"max_args": 24},
+    "find": {
+      "denied_flags": ["-exec", "-execdir", "-ok", "-okdir", "-delete", "-fprint", "-fprintf"],
+      "max_args": 24
+    },
+    "ps": {"max_args": 12},
+    "ss": {"max_args": 12},
+    "df": {"max_args": 12},
+    "free": {"max_args": 8},
+    "uptime": {"max_args": 4},
+    "uname": {"max_args": 4},
+    "date": {"max_args": 8},
+    "id": {"max_args": 4},
+    "whoami": {"max_args": 2},
+    "du": {"max_args": 12},
+    "systemctl": {
+      "allowed_subcommands": ["status", "is-active", "is-enabled", "list-units", "list-timers"],
+      "max_args": 12
+    },
+    "journalctl": {
+      "denied_flags": ["--vacuum-time", "--vacuum-size", "--rotate", "--flush", "--relinquish-var"],
+      "max_args": 16
+    },
+    "dpkg-query": {"max_args": 12},
+    "git": {
+      "denied_flags": ["-c", "--upload-pack", "--exec", "--receive-pack"],
+      "max_args": 32
+    },
+    "python3": {"max_args": 32},
+    "pytest": {"max_args": 32},
+    "node": {"max_args": 32},
+    "npm": {"max_args": 32},
+    "npx": {"max_args": 32},
+    "pip": {"max_args": 24},
+    "docker": {
+      "allowed_subcommands": ["ps", "logs", "inspect", "images", "stats"],
+      "max_args": 16
+    }
+  },
+  "root_allowlist": {
+    "apt-get": {
+      "allowed_subcommands": ["update", "install", "upgrade", "remove", "autoremove"],
+      "denied_flags": ["--allow-unauthenticated", "--allow-insecure-repositories"],
+      "max_args": 24
+    },
+    "systemctl": {
+      "allowed_subcommands": ["start", "stop", "restart", "reload", "enable", "disable", "daemon-reload"],
+      "max_args": 12
+    },
+    "ufw": {
+      "allowed_subcommands": ["status", "allow", "deny", "delete", "reload"],
+      "max_args": 12
+    },
+    "nginx": {
+      "allowed_subcommands": ["-t", "-s"],
+      "max_args": 8
+    },
+    "certbot": {
+      "allowed_subcommands": ["certificates", "renew", "certonly"],
+      "max_args": 20
+    },
+    "chown": {
+      "max_args": 8,
+      "restrict_paths_to_write_roots": true
+    },
+    "chmod": {
+      "max_args": 8,
+      "restrict_paths_to_write_roots": true
+    }
+  },
+  "limits": {
+    "nonroot_timeout_seconds": 30,
+    "root_timeout_seconds": 120,
+    "approval_ttl_seconds": 600,
+    "max_read_bytes": 131072,
+    "max_write_bytes": 524288,
+    "max_output_bytes": 65536
+  },
+  "redact_secrets": true,
+  "notifications": {
+    "webhook_url": null
+  }
+}

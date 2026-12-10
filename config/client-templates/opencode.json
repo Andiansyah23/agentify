@@ -1,0 +1,15 @@
+{
+  "mcp": {
+    "ubuntu-server": {
+      "type": "local",
+      "command": [
+        "ssh",
+        "-T",
+        "-o",
+        "BatchMode=yes",
+        "my-ubuntu-agent"
+      ],
+      "enabled": true
+    }
+  }
+}

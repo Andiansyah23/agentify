@@ -1,0 +1,4 @@
+# Tambahkan ke ~/.codex/config.toml di laptop kamu
+[mcp_servers.ubuntu-server]
+command = "ssh"
+args = ["-T", "-o", "BatchMode=yes", "my-ubuntu-agent"]
