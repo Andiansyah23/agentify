@@ -7,6 +7,7 @@
 #>
 param(
     [string]$ServerHost = "",
+    [string]$ServerName = "",
     [string]$Alias = "",
     [string]$RemoteUser = "agentify",
     [string]$Clients = "",
@@ -20,7 +21,8 @@ param(
 $ErrorActionPreference = "Stop"
 
 if (-not $ServerHost) { $ServerHost = $env:AGENTIFY_SERVER_HOST }
-if (-not $Alias) { $Alias = if ($env:AGENTIFY_ALIAS) { $env:AGENTIFY_ALIAS } else { "agentify-server" } }
+if (-not $ServerName) { $ServerName = $env:AGENTIFY_NAME }
+$explicitAlias = if ($Alias) { $Alias } else { $env:AGENTIFY_ALIAS }
 if (-not $Clients) { $Clients = if ($env:AGENTIFY_CLIENTS) { $env:AGENTIFY_CLIENTS } else { "auto" } }
 if (-not $HomeDir) { $HomeDir = $HOME }
 if ($env:AGENTIFY_DRY_RUN -eq "1") { $DryRun = $true }
@@ -64,6 +66,22 @@ if (-not $ServerHost) {
 }
 if (-not $ServerHost) {
     throw "ServerHost wajib diisi (IP, domain, atau Tailscale IP server)."
+}
+
+if (-not $ServerName -and -not $explicitAlias -and -not $DryRun -and -not [Console]::IsInputRedirected) {
+    $ServerName = (Read-Host "Nama label server (kosongkan untuk default 'agentify', contoh: prod / vps2 / staging)").Trim()
+}
+
+if ($ServerName) {
+    $cleanName = ($ServerName.ToLowerInvariant() -replace '[^a-z0-9_-]', '-').Trim('-')
+    if (-not $cleanName) {
+        throw "ServerName tidak valid. Gunakan huruf/angka (contoh: prod, vps2, staging)."
+    }
+    $McpName = if ($cleanName.StartsWith("agentify-")) { $cleanName } else { "agentify-$cleanName" }
+    $Alias = if ($explicitAlias) { $explicitAlias } else { $McpName }
+} else {
+    $McpName = "agentify"
+    $Alias = if ($explicitAlias) { $explicitAlias } else { "agentify-server" }
 }
 
 $sshDir = Join-Path $HomeDir ".ssh"
@@ -174,16 +192,16 @@ foreach ($client in $targetList) {
         "codex" {
             $codexToml = Join-Path $codexDir "config.toml"
             $tomlBlock = @"
-[mcp_servers.agentify]
+[mcp_servers.$McpName]
 command = "ssh"
 args = ["-T", "-o", "BatchMode=yes", "$Alias"]
 "@
             if ($DryRun) {
-                Write-Host "[dry-run] Akan mendaftarkan [mcp_servers.agentify] di $codexToml"
+                Write-Host "[dry-run] Akan mendaftarkan [mcp_servers.$McpName] di $codexToml"
             } else {
                 $existingToml = Read-TextOrEmpty $codexToml
                 Backup-IfExists $codexToml
-                $tomlPat = "(?ms)^\[mcp_servers\.agentify\]\s*\r?\n(?:(?!\[).*\r?\n?)*"
+                $tomlPat = "(?ms)^\[mcp_servers\." + [regex]::Escape($McpName) + "\]\s*\r?\n(?:(?!\[).*\r?\n?)*"
                 if ($existingToml -match $tomlPat) {
                     $newToml = [regex]::Replace($existingToml, $tomlPat, ($tomlBlock.TrimEnd() + "`n"))
                 } else {
@@ -191,13 +209,13 @@ args = ["-T", "-o", "BatchMode=yes", "$Alias"]
                     $newToml = $existingToml + $sep + $tomlBlock.TrimEnd() + "`n"
                 }
                 Write-Utf8NoBom -Path $codexToml -Content $newToml
-                Write-Host "[agentify] Codex CLI dikonfigurasi: $codexToml"
+                Write-Host "[agentify] Codex CLI dikonfigurasi ($McpName): $codexToml"
             }
         }
         "antigravity" {
             $agJsonPath = Join-Path $antigravityDir "mcp_config.json"
             if ($DryRun) {
-                Write-Host "[dry-run] Akan mendaftarkan mcpServers.agentify di $agJsonPath"
+                Write-Host "[dry-run] Akan mendaftarkan mcpServers.$McpName di $agJsonPath"
             } else {
                 $obj = @{}
                 if (Test-Path $agJsonPath) {
@@ -215,16 +233,16 @@ args = ["-T", "-o", "BatchMode=yes", "$Alias"]
                     command = "ssh"
                     args = @("-T", "-o", "BatchMode=yes", $Alias)
                 }
-                $obj["mcpServers"] | Add-Member -MemberType NoteProperty -Name "agentify" -Value $entry -Force
+                $obj["mcpServers"] | Add-Member -MemberType NoteProperty -Name $McpName -Value $entry -Force
                 $jsonOut = ([PSCustomObject]$obj | ConvertTo-Json -Depth 16) + "`n"
                 Write-Utf8NoBom -Path $agJsonPath -Content $jsonOut
-                Write-Host "[agentify] Antigravity dikonfigurasi: $agJsonPath"
+                Write-Host "[agentify] Antigravity dikonfigurasi ($McpName): $agJsonPath"
             }
         }
         "opencode" {
             $ocJsonPath = Join-Path $opencodeDir "opencode.json"
             if ($DryRun) {
-                Write-Host "[dry-run] Akan mendaftarkan mcp.agentify di $ocJsonPath"
+                Write-Host "[dry-run] Akan mendaftarkan mcp.$McpName di $ocJsonPath"
             } else {
                 $obj = @{}
                 if (Test-Path $ocJsonPath) {
@@ -243,10 +261,10 @@ args = ["-T", "-o", "BatchMode=yes", "$Alias"]
                     command = @("ssh", "-T", "-o", "BatchMode=yes", $Alias)
                     enabled = $true
                 }
-                $obj["mcp"] | Add-Member -MemberType NoteProperty -Name "agentify" -Value $entry -Force
+                $obj["mcp"] | Add-Member -MemberType NoteProperty -Name $McpName -Value $entry -Force
                 $jsonOut = ([PSCustomObject]$obj | ConvertTo-Json -Depth 16) + "`n"
                 Write-Utf8NoBom -Path $ocJsonPath -Content $jsonOut
-                Write-Host "[agentify] OpenCode dikonfigurasi: $ocJsonPath"
+                Write-Host "[agentify] OpenCode dikonfigurasi ($McpName): $ocJsonPath"
             }
         }
         default {
@@ -280,5 +298,5 @@ if (-not $pingOk -and $pubKeyText) {
     Write-Host "curl -fsSL https://raw.githubusercontent.com/Andiansyah23/agentify/main/scripts/bootstrap.sh | sudo bash -s -- --ssh-pubkey `"$pubKeyText`""
     Write-Host "========================================================================"
 } elseif ($pingOk) {
-    Write-Host "Semuanya siap! Buka ulang Codex / Antigravity / OpenCode kamu dan mulai gunakan MCP 'agentify'."
+    Write-Host "Semuanya siap! Buka ulang Codex / Antigravity / OpenCode kamu dan mulai gunakan MCP '$McpName'."
 }

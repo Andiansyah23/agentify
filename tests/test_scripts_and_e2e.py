@@ -247,6 +247,7 @@ class TestScriptsTemplatesAndE2E(unittest.TestCase):
                     "all",
                     "-SkipPing",
                 ],
+                stdin=subprocess.DEVNULL,
                 capture_output=True,
                 text=True,
                 timeout=30,
@@ -273,6 +274,50 @@ class TestScriptsTemplatesAndE2E(unittest.TestCase):
             self.assertIn("agentify", oc_json["mcp"])
             self.assertIn("--ssh-pubkey", proc.stdout)
 
+            # Multi-server: adding a second server (-ServerName prod) must preserve the first
+            proc_prod = subprocess.run(
+                [
+                    "powershell",
+                    "-NoProfile",
+                    "-ExecutionPolicy",
+                    "Bypass",
+                    "-File",
+                    str(ps1),
+                    "-ServerHost",
+                    "198.51.100.20",
+                    "-ServerName",
+                    "prod",
+                    "-HomeDir",
+                    str(fake_home),
+                    "-UseExistingKey",
+                    "-Clients",
+                    "all",
+                    "-SkipPing",
+                ],
+                stdin=subprocess.DEVNULL,
+                capture_output=True,
+                text=True,
+                timeout=30,
+            )
+            self.assertEqual(proc_prod.returncode, 0, proc_prod.stdout + "\n" + proc_prod.stderr)
+
+            ssh_cfg_multi = (fake_home / ".ssh" / "config").read_text(encoding="utf-8")
+            self.assertIn("Host agentify-server", ssh_cfg_multi)
+            self.assertIn("Host agentify-prod", ssh_cfg_multi)
+            self.assertIn("HostName 198.51.100.20", ssh_cfg_multi)
+
+            codex_multi = (fake_home / ".codex" / "config.toml").read_text(encoding="utf-8")
+            self.assertIn("[mcp_servers.agentify]", codex_multi)
+            self.assertIn("[mcp_servers.agentify-prod]", codex_multi)
+
+            ag_multi = json.loads((fake_home / ".gemini" / "antigravity" / "mcp_config.json").read_text(encoding="utf-8"))
+            self.assertIn("agentify", ag_multi["mcpServers"])
+            self.assertIn("agentify-prod", ag_multi["mcpServers"])
+
+            oc_multi = json.loads((fake_home / ".config" / "opencode" / "opencode.json").read_text(encoding="utf-8"))
+            self.assertIn("agentify", oc_multi["mcp"])
+            self.assertIn("agentify-prod", oc_multi["mcp"])
+
             # Empty 0-byte mcp_config.json must not crash on PowerShell 5.1 Get-Content -Raw -> $null
             (fake_home / ".gemini" / "antigravity" / "mcp_config.json").write_text("", encoding="utf-8")
             proc_empty = subprocess.run(
@@ -292,6 +337,7 @@ class TestScriptsTemplatesAndE2E(unittest.TestCase):
                     "antigravity",
                     "-SkipPing",
                 ],
+                stdin=subprocess.DEVNULL,
                 capture_output=True,
                 text=True,
                 timeout=30,

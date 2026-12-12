@@ -6,7 +6,9 @@
 set -euo pipefail
 
 SERVER_HOST="${AGENTIFY_SERVER_HOST:-}"
-ALIAS="${AGENTIFY_ALIAS:-agentify-server}"
+SERVER_NAME="${AGENTIFY_NAME:-}"
+EXPLICIT_ALIAS="${AGENTIFY_ALIAS:-}"
+ALIAS=""
 REMOTE_USER="agentify"
 CLIENTS="${AGENTIFY_CLIENTS:-auto}"
 HOME_DIR="${HOME}"
@@ -21,8 +23,12 @@ while [[ $# -gt 0 ]]; do
       SERVER_HOST="$2"
       shift 2
       ;;
+    --name)
+      SERVER_NAME="$2"
+      shift 2
+      ;;
     --alias)
-      ALIAS="$2"
+      EXPLICIT_ALIAS="$2"
       shift 2
       ;;
     --clients)
@@ -54,7 +60,7 @@ while [[ $# -gt 0 ]]; do
 Agentify Laptop Setup (macOS / Linux)
 
 Usage:
-  bash scripts/setup-laptop.sh [--server <ip_or_host>] [--clients auto|all|codex,antigravity,opencode] [--dry-run]
+  bash scripts/setup-laptop.sh [--server <ip_or_host>] [--name <label>] [--clients auto|all|codex,antigravity,opencode] [--dry-run]
 EOF
       exit 0
       ;;
@@ -75,6 +81,25 @@ if [[ -z "${SERVER_HOST}" && -r /dev/tty ]]; then
   IFS= read -r SERVER_HOST < /dev/tty
 fi
 [[ -n "${SERVER_HOST}" ]] || { echo "[ERROR] --server wajib diisi." >&2; exit 2; }
+
+if [[ -z "${SERVER_NAME}" && -z "${EXPLICIT_ALIAS}" && "${DRY_RUN}" -eq 0 && -r /dev/tty ]]; then
+  printf "Nama label server (kosongkan untuk default 'agentify', contoh: prod / vps2 / staging): " > /dev/tty
+  IFS= read -r SERVER_NAME < /dev/tty || true
+fi
+
+if [[ -n "${SERVER_NAME}" ]]; then
+  CLEAN_NAME="$(printf '%s' "${SERVER_NAME}" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9_-]+/-/g; s/^-+//; s/-+$//')"
+  [[ -n "${CLEAN_NAME}" ]] || { echo "[ERROR] --name tidak valid. Gunakan huruf/angka (contoh: prod, vps2, staging)." >&2; exit 2; }
+  if [[ "${CLEAN_NAME}" == agentify-* ]]; then
+    MCP_NAME="${CLEAN_NAME}"
+  else
+    MCP_NAME="agentify-${CLEAN_NAME}"
+  fi
+  ALIAS="${EXPLICIT_ALIAS:-${MCP_NAME}}"
+else
+  MCP_NAME="agentify"
+  ALIAS="${EXPLICIT_ALIAS:-agentify-server}"
+fi
 
 command -v python3 >/dev/null 2>&1 || { echo "[ERROR] python3 diperlukan di laptop untuk menulis config JSON/TOML dengan aman." >&2; exit 1; }
 
@@ -129,7 +154,7 @@ if [[ -f "${SELECTED_KEY}.pub" ]]; then
   PUBKEY_TEXT="$(tr -d '\r\n' < "${SELECTED_KEY}.pub")"
 fi
 
-python3 - "${HOME_DIR}" "${SERVER_HOST}" "${ALIAS}" "${REMOTE_USER}" "${SELECTED_KEY}" "${CLIENTS}" "${DRY_RUN}" <<'PYEOF'
+python3 - "${HOME_DIR}" "${SERVER_HOST}" "${ALIAS}" "${REMOTE_USER}" "${SELECTED_KEY}" "${CLIENTS}" "${DRY_RUN}" "${MCP_NAME}" <<'PYEOF'
 from datetime import datetime, timezone
 import json
 from pathlib import Path
@@ -144,6 +169,7 @@ remote_user = sys.argv[4]
 key_path = sys.argv[5]
 clients_arg = sys.argv[6]
 dry_run = sys.argv[7] == "1"
+mcp_name = sys.argv[8]
 
 
 def backup_file(p: Path) -> None:
@@ -204,57 +230,57 @@ for client in targets:
     if client == "codex":
         toml_path = codex_dir / "config.toml"
         block = (
-            "[mcp_servers.agentify]\n"
+            f"[mcp_servers.{mcp_name}]\n"
             'command = "ssh"\n'
             f'args = ["-T", "-o", "BatchMode=yes", "{alias}"]\n'
         )
         if dry_run:
-            print(f"[dry-run] Akan mendaftarkan [mcp_servers.agentify] di {toml_path}")
+            print(f"[dry-run] Akan mendaftarkan [mcp_servers.{mcp_name}] di {toml_path}")
         else:
             toml_path.parent.mkdir(parents=True, exist_ok=True)
             existing = toml_path.read_text(encoding="utf-8") if toml_path.exists() else ""
             backup_file(toml_path)
-            pat = re.compile(r"(?ms)^\[mcp_servers\.agentify\]\s*\r?\n(?:(?!\[).*\r?\n?)*")
+            pat = re.compile(rf"(?ms)^\[mcp_servers\.{re.escape(mcp_name)}\]\s*\r?\n(?:(?!\[).*\r?\n?)*")
             if pat.search(existing):
                 updated = pat.sub(block, existing, count=1)
             else:
                 sep = "\n\n" if existing and not existing.endswith("\n") else ("\n" if existing else "")
                 updated = existing + sep + block
             toml_path.write_text(updated, encoding="utf-8")
-            print(f"[agentify] Codex CLI dikonfigurasi: {toml_path}")
+            print(f"[agentify] Codex CLI dikonfigurasi ({mcp_name}): {toml_path}")
 
     elif client == "antigravity":
         ag_path = ag_dir / "mcp_config.json"
         if dry_run:
-            print(f"[dry-run] Akan mendaftarkan mcpServers.agentify di {ag_path}")
+            print(f"[dry-run] Akan mendaftarkan mcpServers.{mcp_name} di {ag_path}")
         else:
             ag_path.parent.mkdir(parents=True, exist_ok=True)
             data = json.loads(ag_path.read_text(encoding="utf-8")) if ag_path.exists() and ag_path.read_text(encoding="utf-8").strip() else {}
             backup_file(ag_path)
             data.setdefault("mcpServers", {})
-            data["mcpServers"]["agentify"] = {
+            data["mcpServers"][mcp_name] = {
                 "command": "ssh",
                 "args": ["-T", "-o", "BatchMode=yes", alias],
             }
             ag_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
-            print(f"[agentify] Antigravity dikonfigurasi: {ag_path}")
+            print(f"[agentify] Antigravity dikonfigurasi ({mcp_name}): {ag_path}")
 
     elif client == "opencode":
         oc_path = oc_dir / "opencode.json"
         if dry_run:
-            print(f"[dry-run] Akan mendaftarkan mcp.agentify di {oc_path}")
+            print(f"[dry-run] Akan mendaftarkan mcp.{mcp_name} di {oc_path}")
         else:
             oc_path.parent.mkdir(parents=True, exist_ok=True)
             data = json.loads(oc_path.read_text(encoding="utf-8")) if oc_path.exists() and oc_path.read_text(encoding="utf-8").strip() else {}
             backup_file(oc_path)
             data.setdefault("mcp", {})
-            data["mcp"]["agentify"] = {
+            data["mcp"][mcp_name] = {
                 "type": "local",
                 "command": ["ssh", "-T", "-o", "BatchMode=yes", alias],
                 "enabled": True,
             }
             oc_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
-            print(f"[agentify] OpenCode dikonfigurasi: {oc_path}")
+            print(f"[agentify] OpenCode dikonfigurasi ({mcp_name}): {oc_path}")
     else:
         print(f"[WARN] Client '{client}' tidak dikenal.", file=sys.stderr)
 PYEOF
@@ -278,5 +304,5 @@ if [[ "${PING_OK}" -eq 0 && -n "${PUBKEY_TEXT}" ]]; then
   echo "curl -fsSL https://raw.githubusercontent.com/Andiansyah23/agentify/main/scripts/bootstrap.sh | sudo bash -s -- --ssh-pubkey \"${PUBKEY_TEXT}\""
   echo "========================================================================"
 elif [[ "${PING_OK}" -eq 1 ]]; then
-  echo "Semuanya siap! Buka ulang Codex / Antigravity / OpenCode kamu dan mulai gunakan MCP 'agentify'."
+  echo "Semuanya siap! Buka ulang Codex / Antigravity / OpenCode kamu dan mulai gunakan MCP '${MCP_NAME}'."
 fi

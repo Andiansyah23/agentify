@@ -56,6 +56,39 @@ sudo bash scripts/install.sh
 
 ---
 
+## Menghubungkan ke Banyak Server (Multi-Server)
+
+Satu laptop (Codex / Antigravity / OpenCode) bisa mengontrol **banyak server Ubuntu/Debian sekaligus** cukup dengan memberi label nama saat setup laptop:
+
+1. **Di setiap server baru**, jalankan installer seperti biasa (`curl -fsSL https://raw.githubusercontent.com/Andiansyah23/agentify/main/scripts/bootstrap.sh | sudo bash`). Kamu boleh memakai **SSH public key yang sama** (`~/.ssh/id_ed25519_agentify.pub`) di semua server.
+2. **Di laptop**, jalankan ulang script setup laptop dan isi label server (mis. `prod`, `staging`, `vps2`):
+   - **Windows PowerShell:**
+     ```powershell
+     irm https://raw.githubusercontent.com/Andiansyah23/agentify/main/scripts/setup-laptop.ps1 | iex
+     ```
+     *(Saat ditanya nama label, isi mis. `prod` — atau isi otomatis lewat `$env:AGENTIFY_NAME="prod"`)*
+   - **macOS / Linux:**
+     ```bash
+     curl -fsSL https://raw.githubusercontent.com/Andiansyah23/agentify/main/scripts/setup-laptop.sh | bash -s -- --server <IP_SERVER_2> --name prod
+     ```
+   Setiap server akan ditambahkan tanpa menimpa server sebelumnya (mis. `agentify` dan `agentify-prod`).
+
+---
+
+## Cara Update Agentify (Server & Client)
+
+- **Update di Server (Aman, Non-Destruktif):**
+  Jalankan ulang perintah instalasi di server:
+  ```bash
+  curl -fsSL https://raw.githubusercontent.com/Andiansyah23/agentify/main/scripts/bootstrap.sh | sudo bash
+  ```
+  Installer otomatis memperbarui kode di `/opt/agentify`, **sementara `policy.json`, SSH keys, antrean SQLite, dan audit log tetap dipertahankan**.
+- **Update di Laptop / Client:**
+  - Jika hanya ada perbaikan script client (`setup-laptop`), jalankan ulang `irm .../setup-laptop.ps1 | iex` (atau `setup-laptop.sh`) dan masukkan label yang sama untuk memperbarui entri tersebut.
+  - Jika yang diperbarui hanya kode server (tool/policy di `/opt/agentify`), kamu **tidak perlu mengubah apa pun di laptop** — cukup buka sesi baru di Codex / Antigravity / OpenCode.
+
+---
+
 ## Menghubungkan Laptop Tanpa Public IP (Manual / Tailscale / Cloudflare Tunnel)
 
 Lihat panduan lengkap SSH, Tailscale, dan Cloudflare Tunnel di [`config/client-templates/ssh-and-tunnels.md`](config/client-templates/ssh-and-tunnels.md) serta template siap pakai:
