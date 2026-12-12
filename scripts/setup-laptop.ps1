@@ -131,7 +131,7 @@ $hostBlock = @"
 Host $Alias
     HostName $ServerHost
     User $RemoteUser
-    IdentityFile $identityCfgPath
+    IdentityFile "$identityCfgPath"
     IdentitiesOnly yes
     ServerAliveInterval 30
 "@

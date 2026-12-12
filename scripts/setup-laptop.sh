@@ -160,7 +160,7 @@ host_block = (
     f"Host {alias}\n"
     f"    HostName {server_host}\n"
     f"    User {remote_user}\n"
-    f"    IdentityFile {key_path}\n"
+    f'    IdentityFile "{key_path}"\n'
     f"    IdentitiesOnly yes\n"
     f"    ServerAliveInterval 30\n"
 )

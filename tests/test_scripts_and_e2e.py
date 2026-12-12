@@ -214,7 +214,8 @@ class TestScriptsTemplatesAndE2E(unittest.TestCase):
             self.skipTest("PowerShell setup script test runs on Windows")
         ps1 = REPO_ROOT / "scripts" / "setup-laptop.ps1"
         with tempfile.TemporaryDirectory() as tmp:
-            fake_home = Path(tmp)
+            fake_home = Path(tmp) / "User With Space"
+            fake_home.mkdir(parents=True)
             # Pre-populate existing configs to verify backup & non-destructive merge
             (fake_home / ".codex").mkdir(parents=True)
             (fake_home / ".codex" / "config.toml").write_text('model = "gpt-5"\n', encoding="utf-8")
@@ -256,6 +257,8 @@ class TestScriptsTemplatesAndE2E(unittest.TestCase):
             ssh_cfg = (fake_home / ".ssh" / "config").read_text(encoding="utf-8")
             self.assertIn("Host agentify-server", ssh_cfg)
             self.assertIn("HostName 203.0.113.10", ssh_cfg)
+            expected_id = str(fake_home / ".ssh" / "id_ed25519_agentify").replace("\\", "/")
+            self.assertIn(f'IdentityFile "{expected_id}"', ssh_cfg)
 
             codex_toml = (fake_home / ".codex" / "config.toml").read_text(encoding="utf-8")
             self.assertIn('model = "gpt-5"', codex_toml)
