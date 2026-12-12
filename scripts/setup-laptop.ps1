@@ -6,11 +6,11 @@
     with backups and zero manual JSON/TOML editing.
 #>
 param(
-    [string]$ServerHost = $env:AGENTIFY_SERVER_HOST,
-    [string]$Alias = $(if ($env:AGENTIFY_ALIAS) { $env:AGENTIFY_ALIAS } else { "agentify-server" }),
+    [string]$ServerHost = "",
+    [string]$Alias = "",
     [string]$RemoteUser = "agentify",
-    [string]$Clients = $(if ($env:AGENTIFY_CLIENTS) { $env:AGENTIFY_CLIENTS } else { "auto" }),
-    [string]$HomeDir = $HOME,
+    [string]$Clients = "",
+    [string]$HomeDir = "",
     [switch]$UseExistingKey,
     [switch]$NewKey,
     [switch]$DryRun,
@@ -19,6 +19,10 @@ param(
 
 $ErrorActionPreference = "Stop"
 
+if (-not $ServerHost) { $ServerHost = $env:AGENTIFY_SERVER_HOST }
+if (-not $Alias) { $Alias = if ($env:AGENTIFY_ALIAS) { $env:AGENTIFY_ALIAS } else { "agentify-server" } }
+if (-not $Clients) { $Clients = if ($env:AGENTIFY_CLIENTS) { $env:AGENTIFY_CLIENTS } else { "auto" } }
+if (-not $HomeDir) { $HomeDir = $HOME }
 if ($env:AGENTIFY_DRY_RUN -eq "1") { $DryRun = $true }
 if ($env:AGENTIFY_SKIP_PING -eq "1") { $SkipPing = $true }
 

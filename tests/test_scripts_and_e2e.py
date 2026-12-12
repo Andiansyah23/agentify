@@ -266,6 +266,28 @@ class TestScriptsTemplatesAndE2E(unittest.TestCase):
             self.assertIn("agentify", oc_json["mcp"])
             self.assertIn("--ssh-pubkey", proc.stdout)
 
+            # Verify `Get-Content ... -Raw | iex` parses & runs cleanly on Windows PowerShell 5.1
+            iex_env = dict(os.environ)
+            iex_env["AGENTIFY_SERVER_HOST"] = "203.0.113.10"
+            iex_env["AGENTIFY_DRY_RUN"] = "1"
+            iex_env["AGENTIFY_SKIP_PING"] = "1"
+            iex_proc = subprocess.run(
+                [
+                    "powershell",
+                    "-NoProfile",
+                    "-ExecutionPolicy",
+                    "Bypass",
+                    "-Command",
+                    f"Get-Content -LiteralPath '{ps1}' -Raw | Invoke-Expression",
+                ],
+                capture_output=True,
+                text=True,
+                env=iex_env,
+                timeout=30,
+            )
+            self.assertEqual(iex_proc.returncode, 0, iex_proc.stdout + "\n" + iex_proc.stderr)
+            self.assertIn("[dry-run]", iex_proc.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()
