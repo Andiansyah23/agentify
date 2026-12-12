@@ -26,6 +26,14 @@ if (-not $HomeDir) { $HomeDir = $HOME }
 if ($env:AGENTIFY_DRY_RUN -eq "1") { $DryRun = $true }
 if ($env:AGENTIFY_SKIP_PING -eq "1") { $SkipPing = $true }
 
+function Read-TextOrEmpty {
+    param([string]$Path)
+    if (-not (Test-Path -LiteralPath $Path)) { return "" }
+    $content = Get-Content -LiteralPath $Path -Raw
+    if ($null -eq $content) { return "" }
+    return [string]$content
+}
+
 function Write-Utf8NoBom {
     param([string]$Path, [string]$Content)
     $parent = Split-Path -Parent $Path
@@ -61,10 +69,12 @@ if (-not $ServerHost) {
 $sshDir = Join-Path $HomeDir ".ssh"
 $dedicatedKey = Join-Path $sshDir "id_ed25519_agentify"
 $existingCandidates = @(
-    $dedicatedKey,
-    (Join-Path $sshDir "id_ed25519"),
-    (Join-Path $sshDir "id_rsa")
-) | Where-Object { Test-Path $_ }
+    @(
+        $dedicatedKey,
+        (Join-Path $sshDir "id_ed25519"),
+        (Join-Path $sshDir "id_rsa")
+    ) | Where-Object { Test-Path $_ }
+)
 
 $selectedKey = $dedicatedKey
 $createdNewKey = $false
@@ -112,10 +122,7 @@ if (-not (Test-Path $selectedKey)) {
     }
 }
 
-$pubKeyText = ""
-if (Test-Path "$selectedKey.pub") {
-    $pubKeyText = (Get-Content "$selectedKey.pub" -Raw).Trim()
-}
+$pubKeyText = (Read-TextOrEmpty "$selectedKey.pub").Trim()
 
 # Normalize identity path for ~/.ssh/config
 $identityCfgPath = $selectedKey.Replace("\", "/")
@@ -132,7 +139,7 @@ Host $Alias
 if ($DryRun) {
     Write-Host "[dry-run] Akan menulis/memperbarui Host '$Alias' di $sshConfigPath"
 } else {
-    $existingSshCfg = if (Test-Path $sshConfigPath) { Get-Content $sshConfigPath -Raw } else { "" }
+    $existingSshCfg = Read-TextOrEmpty $sshConfigPath
     Backup-IfExists $sshConfigPath
     $pattern = "(?ms)^Host\s+" + [regex]::Escape($Alias) + "\s*\r?\n(?:[ \t]+.*\r?\n?)*"
     if ($existingSshCfg -match $pattern) {
@@ -174,7 +181,7 @@ args = ["-T", "-o", "BatchMode=yes", "$Alias"]
             if ($DryRun) {
                 Write-Host "[dry-run] Akan mendaftarkan [mcp_servers.agentify] di $codexToml"
             } else {
-                $existingToml = if (Test-Path $codexToml) { Get-Content $codexToml -Raw } else { "" }
+                $existingToml = Read-TextOrEmpty $codexToml
                 Backup-IfExists $codexToml
                 $tomlPat = "(?ms)^\[mcp_servers\.agentify\]\s*\r?\n(?:(?!\[).*\r?\n?)*"
                 if ($existingToml -match $tomlPat) {
@@ -195,7 +202,7 @@ args = ["-T", "-o", "BatchMode=yes", "$Alias"]
                 $obj = @{}
                 if (Test-Path $agJsonPath) {
                     Backup-IfExists $agJsonPath
-                    $raw = (Get-Content $agJsonPath -Raw).Trim()
+                    $raw = (Read-TextOrEmpty $agJsonPath).Trim()
                     if ($raw) {
                         $parsed = $raw | ConvertFrom-Json
                         $parsed.PSObject.Properties | ForEach-Object { $obj[$_.Name] = $_.Value }
@@ -222,7 +229,7 @@ args = ["-T", "-o", "BatchMode=yes", "$Alias"]
                 $obj = @{}
                 if (Test-Path $ocJsonPath) {
                     Backup-IfExists $ocJsonPath
-                    $raw = (Get-Content $ocJsonPath -Raw).Trim()
+                    $raw = (Read-TextOrEmpty $ocJsonPath).Trim()
                     if ($raw) {
                         $parsed = $raw | ConvertFrom-Json
                         $parsed.PSObject.Properties | ForEach-Object { $obj[$_.Name] = $_.Value }

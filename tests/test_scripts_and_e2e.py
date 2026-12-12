@@ -270,6 +270,33 @@ class TestScriptsTemplatesAndE2E(unittest.TestCase):
             self.assertIn("agentify", oc_json["mcp"])
             self.assertIn("--ssh-pubkey", proc.stdout)
 
+            # Empty 0-byte mcp_config.json must not crash on PowerShell 5.1 Get-Content -Raw -> $null
+            (fake_home / ".gemini" / "antigravity" / "mcp_config.json").write_text("", encoding="utf-8")
+            proc_empty = subprocess.run(
+                [
+                    "powershell",
+                    "-NoProfile",
+                    "-ExecutionPolicy",
+                    "Bypass",
+                    "-File",
+                    str(ps1),
+                    "-ServerHost",
+                    "203.0.113.10",
+                    "-HomeDir",
+                    str(fake_home),
+                    "-UseExistingKey",
+                    "-Clients",
+                    "antigravity",
+                    "-SkipPing",
+                ],
+                capture_output=True,
+                text=True,
+                timeout=30,
+            )
+            self.assertEqual(proc_empty.returncode, 0, proc_empty.stdout + "\n" + proc_empty.stderr)
+            ag_after_empty = json.loads((fake_home / ".gemini" / "antigravity" / "mcp_config.json").read_text(encoding="utf-8"))
+            self.assertIn("agentify", ag_after_empty["mcpServers"])
+
             # Verify `Get-Content ... -Raw | iex` parses & runs cleanly on Windows PowerShell 5.1
             iex_env = dict(os.environ)
             iex_env["AGENTIFY_SERVER_HOST"] = "203.0.113.10"
