@@ -2,6 +2,12 @@
 
 Laptop kamu **tidak pernah membutuhkan public IP** karena koneksi selalu dimulai keluar (*outbound*) dari laptop ke server Ubuntu/Debian.
 
+## Cara Tercepat (Otomatis 1 Baris di Laptop)
+- **Windows PowerShell:** `irm https://raw.githubusercontent.com/Andiansyah23/agentify/main/scripts/setup-laptop.ps1 | iex`
+- **macOS / Linux:** `curl -fsSL https://raw.githubusercontent.com/Andiansyah23/agentify/main/scripts/setup-laptop.sh | bash`
+
+Jika ingin setup manual, ikuti langkah berikut:
+
 ## 1. Buat SSH Key Khusus Agentify di Laptop
 ```bash
 ssh-keygen -t ed25519 -f ~/.ssh/id_ed25519_agentify -C "agentify"

@@ -16,6 +16,7 @@ WORKSPACE_DIR="/srv/projects"
 
 DRY_RUN=0
 ACCEPT_POLICY=0
+USE_INVOKER_KEYS=0
 SSH_PUBKEY=""
 SSH_PUBKEY_FILE=""
 
@@ -34,6 +35,7 @@ Options:
   --workspace <path>         Non-root workspace directory (default: /srv/projects).
   --ssh-pubkey "<key>"       Laptop SSH public key to lock with ForcedCommand.
   --ssh-pubkey-file <path>   File containing laptop SSH public key.
+  --use-invoker-ssh-keys     Auto-import SSH keys from invoking user's authorized_keys.
   --accept-ethical-policy    Explicitly accept ethical boundaries in non-interactive mode.
   -h, --help                 Show this help message.
 EOF
@@ -56,6 +58,10 @@ while [[ $# -gt 0 ]]; do
     --ssh-pubkey-file)
       SSH_PUBKEY_FILE="$2"
       shift 2
+      ;;
+    --use-invoker-ssh-keys)
+      USE_INVOKER_KEYS=1
+      shift
       ;;
     --accept-ethical-policy)
       ACCEPT_POLICY=1
@@ -152,27 +158,82 @@ require_consent() {
   fi
 }
 
+extract_valid_ssh_keys() {
+  local auth_file="$1"
+  python3 - "${auth_file}" <<'PYEOF'
+import re, sys
+path = sys.argv[1]
+pat = re.compile(r"(?:^|\s)((?:ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp\d+|sk-ssh-ed25519@openssh\.com|sk-ecdsa-sha2-nistp256@openssh\.com)\s+[A-Za-z0-9+/=]+(?:\s+.*)?)")
+try:
+    with open(path, "r", encoding="utf-8", errors="replace") as f:
+        for line in f:
+            s = line.strip()
+            if not s or s.startswith("#"):
+                continue
+            m = pat.search(s)
+            if m:
+                print(m.group(1).strip())
+except OSError:
+    pass
+PYEOF
+}
+
 collect_inputs() {
   if [[ -n "${SSH_PUBKEY_FILE}" ]]; then
     [[ -f "${SSH_PUBKEY_FILE}" ]] || die "SSH public key file not found: ${SSH_PUBKEY_FILE}"
     SSH_PUBKEY="$(head -n 1 "${SSH_PUBKEY_FILE}" | tr -d '\r\n')"
   fi
 
-  if [[ -z "${SSH_PUBKEY}" && -r /dev/tty && "${ACCEPT_POLICY}" -eq 0 ]]; then
+  if [[ -z "${SSH_PUBKEY}" ]]; then
+    local invoker="${SUDO_USER:-${USER:-root}}"
+    local invoker_home=""
+    invoker_home="$(getent passwd "${invoker}" | cut -d: -f6 || true)"
+    local invoker_auth="${invoker_home}/.ssh/authorized_keys"
+    local detected_keys=""
+    if [[ -n "${invoker_home}" && -r "${invoker_auth}" ]]; then
+      detected_keys="$(extract_valid_ssh_keys "${invoker_auth}")"
+    fi
+
+    if [[ -n "${detected_keys}" && "${USE_INVOKER_KEYS}" -eq 1 ]]; then
+      SSH_PUBKEY="${detected_keys}"
+      log "Menggunakan SSH key yang sudah ada dari '${invoker}' (${invoker_auth})."
+    elif [[ -r /dev/tty && "${ACCEPT_POLICY}" -eq 0 ]]; then
+      local custom_ws=""
+      printf "Direktori workspace non-root [%s]: " "${WORKSPACE_DIR}" > /dev/tty
+      IFS= read -r custom_ws < /dev/tty || true
+      if [[ -n "${custom_ws}" ]]; then
+        WORKSPACE_DIR="${custom_ws}"
+      fi
+
+      if [[ -n "${detected_keys}" ]]; then
+        local key_count
+        key_count="$(printf '%s\n' "${detected_keys}" | wc -l | tr -d ' ')"
+        local reuse_reply=""
+        printf "Ditemukan %s SSH key dari user '%s' (%s). Pakai key yang sama agar laptop langsung terhubung? [Y/n]: " \
+          "${key_count}" "${invoker}" "${invoker_auth}" > /dev/tty
+        IFS= read -r reuse_reply < /dev/tty || true
+        if [[ -z "${reuse_reply}" || "${reuse_reply}" == "y" || "${reuse_reply}" == "Y" ]]; then
+          SSH_PUBKEY="${detected_keys}"
+        fi
+      fi
+
+      if [[ -z "${SSH_PUBKEY}" ]]; then
+        printf "Tempel SSH public key laptop kamu (kosongkan untuk lewati dulu): " > /dev/tty
+        IFS= read -r SSH_PUBKEY < /dev/tty || true
+      fi
+    fi
+  elif [[ -r /dev/tty && "${ACCEPT_POLICY}" -eq 0 ]]; then
     local custom_ws=""
     printf "Direktori workspace non-root [%s]: " "${WORKSPACE_DIR}" > /dev/tty
     IFS= read -r custom_ws < /dev/tty || true
     if [[ -n "${custom_ws}" ]]; then
       WORKSPACE_DIR="${custom_ws}"
     fi
-
-    printf "Tempel SSH public key laptop kamu (mis. isi ~/.ssh/id_ed25519_agentify.pub, kosongkan untuk lewati dulu): " > /dev/tty
-    IFS= read -r SSH_PUBKEY < /dev/tty || true
   fi
 }
 
 install_ssh_key() {
-  local key="$1"
+  local keys_block="$1"
   local home_dir
   home_dir="$(getent passwd "${APP_USER}" | cut -d: -f6)"
   local ssh_dir="${home_dir}/.ssh"
@@ -183,24 +244,29 @@ install_ssh_key() {
   chown "${APP_USER}:${APP_GROUP}" "${auth_keys}"
   chmod 0600 "${auth_keys}"
 
-  if [[ -z "${key}" ]]; then
+  if [[ -z "${keys_block}" ]]; then
     log "SSH public key belum diisi. Kamu bisa menambahkannya nanti ke ${auth_keys} dengan prefix ForcedCommand."
     return 0
   fi
 
-  if [[ "${key}" != ssh-* && "${key}" != ecdsa-* && "${key}" != sk-* ]]; then
-    die "Format SSH public key tidak valid (harus diawali ssh-ed25519 / ssh-rsa / ecdsa-sha2-*)."
-  fi
+  local key=""
+  while IFS= read -r key; do
+    key="$(printf '%s' "${key}" | tr -d '\r')"
+    [[ -n "${key}" ]] || continue
+    if [[ "${key}" != ssh-* && "${key}" != ecdsa-* && "${key}" != sk-* ]]; then
+      die "Format SSH public key tidak valid (harus diawali ssh-ed25519 / ssh-rsa / ecdsa-sha2-*)."
+    fi
 
-  local forced_line="command=\"${INSTALL_DIR}/bin/agentify-mcp\",no-pty,no-port-forwarding,no-X11-forwarding,no-agent-forwarding ${key}"
-  if grep -Fq "${key}" "${auth_keys}"; then
-    log "SSH public key sudah terdaftar di ${auth_keys}."
-  else
-    printf '%s\n' "${forced_line}" >> "${auth_keys}"
-    chown "${APP_USER}:${APP_GROUP}" "${auth_keys}"
-    chmod 0600 "${auth_keys}"
-    log "SSH public key dikunci dengan ForcedCommand di ${auth_keys}."
-  fi
+    local forced_line="command=\"${INSTALL_DIR}/bin/agentify-mcp\",no-pty,no-port-forwarding,no-X11-forwarding,no-agent-forwarding ${key}"
+    if grep -Fq "${key}" "${auth_keys}"; then
+      log "SSH public key sudah terdaftar di ${auth_keys}."
+    else
+      printf '%s\n' "${forced_line}" >> "${auth_keys}"
+      chown "${APP_USER}:${APP_GROUP}" "${auth_keys}"
+      chmod 0600 "${auth_keys}"
+      log "SSH public key dikunci dengan ForcedCommand di ${auth_keys}."
+    fi
+  done <<< "${keys_block}"
 }
 
 run_self_check() {
@@ -242,12 +308,22 @@ print_client_configs() {
   cat <<EOF
 
 ========================================================================
-  INSTALASI AGENTIFY SELESAI! KONFIGURASI MULTI-CLIENT UNTUK LAPTOP
+  INSTALASI AGENTIFY SELESAI! LANGKAH KONEKSI OTOMATIS DI LAPTOP
 ========================================================================
 (Laptop kamu TIDAK butuh public IP — koneksi keluar via SSH terenkripsi)
 
-1) Tambahkan ke ~/.ssh/config di laptop:
+CARA TERCEPAT (1 baris di laptop — otomatis isi ~/.ssh/config + Codex/Antigravity/OpenCode):
+
+  Windows PowerShell:
+    \$env:AGENTIFY_SERVER_HOST="${server_ip}"; irm https://raw.githubusercontent.com/Andiansyah23/agentify/main/scripts/setup-laptop.ps1 | iex
+
+  macOS / Linux:
+    curl -fsSL https://raw.githubusercontent.com/Andiansyah23/agentify/main/scripts/setup-laptop.sh | bash -s -- --server ${server_ip}
+
 ------------------------------------------------------------------------
+Atau jika ingin pasang manual:
+
+1) Tambahkan ke ~/.ssh/config di laptop:
 Host agentify-server
     HostName ${server_ip}
     User ${APP_USER}

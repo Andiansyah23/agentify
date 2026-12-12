@@ -18,18 +18,35 @@
 
 ---
 
-## Instalasi Satu Baris di Server Ubuntu / Debian
+## Setup Super Minimal (1 Baris di Server + 1 Baris di Laptop)
 
-### Opsi 1 — One-Line Remote Install di Server Ubuntu / Debian
+Laptop kamu **tidak perlu public IP** dan tidak perlu edit file config secara manual.
+
+### Langkah 1 — Di Server Ubuntu / Debian (1 Baris)
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Andiansyah23/agentify/main/scripts/bootstrap.sh | sudo bash
 ```
-> **Catatan Etika:** `bootstrap.sh` tetap memaksa konfirmasi manusia langsung lewat `/dev/tty` (`Ketik 'YES'`) sebelum mengubah apa pun di server. Kamu juga bisa menjalankan simulasi tanpa mengubah sistem terlebih dahulu:
-```bash
-curl -fsSL https://raw.githubusercontent.com/Andiansyah23/agentify/main/scripts/bootstrap.sh | bash -s -- --dry-run
+- Jika kamu login ke server memakai SSH key, installer **otomatis mendeteksi SSH key kamu** (cukup tekan `Enter` untuk mengizinkan key tersebut dipakai `agentify` dengan `ForcedCommand`).
+- Tetap memaksa persetujuan etika eksplisit (`Ketik 'YES'`) via `/dev/tty` sebelum mengubah apa pun di server.
+- Ingin simulasi dulu tanpa mengubah sistem?
+  ```bash
+  curl -fsSL https://raw.githubusercontent.com/Andiansyah23/agentify/main/scripts/bootstrap.sh | bash -s -- --dry-run
+  ```
+
+### Langkah 2 — Di Laptop (1 Baris Otomatis: SSH Key + `~/.ssh/config` + Codex / Antigravity / OpenCode)
+
+**Windows (PowerShell):**
+```powershell
+irm https://raw.githubusercontent.com/Andiansyah23/agentify/main/scripts/setup-laptop.ps1 | iex
 ```
 
-### Opsi 2 — Dari Clone Lokal di Server
+**macOS / Linux:**
+```bash
+curl -fsSL https://raw.githubusercontent.com/Andiansyah23/agentify/main/scripts/setup-laptop.sh | bash
+```
+Script laptop otomatis membuat/memakai SSH key, memperbarui `~/.ssh/config`, membuat backup lalu mendaftarkan MCP `agentify` ke **Codex CLI**, **Antigravity**, dan **OpenCode**, serta menguji koneksi `ping` ke server. *(Jika kamu login ke server pakai password dan belum punya SSH key, script laptop otomatis mencetak perintah 1-baris server dengan `--ssh-pubkey` yang sudah terisi — tinggal copy-paste ke server!)*
+
+### Alternatif — Dari Clone Lokal di Server
 ```bash
 git clone https://github.com/Andiansyah23/agentify.git
 cd agentify
@@ -39,7 +56,7 @@ sudo bash scripts/install.sh
 
 ---
 
-## Menghubungkan Laptop (Tanpa Public IP) ke Server
+## Menghubungkan Laptop Tanpa Public IP (Manual / Tailscale / Cloudflare Tunnel)
 
 Lihat panduan lengkap SSH, Tailscale, dan Cloudflare Tunnel di [`config/client-templates/ssh-and-tunnels.md`](config/client-templates/ssh-and-tunnels.md) serta template siap pakai:
 - **Antigravity**: [`config/client-templates/antigravity-mcp.json`](config/client-templates/antigravity-mcp.json)

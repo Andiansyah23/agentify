@@ -19,15 +19,28 @@ class TestScriptsTemplatesAndE2E(unittest.TestCase):
         install_sh = REPO_ROOT / "scripts" / "install.sh"
         bootstrap_sh = REPO_ROOT / "scripts" / "bootstrap.sh"
         uninstall_sh = REPO_ROOT / "scripts" / "uninstall.sh"
+        setup_laptop_sh = REPO_ROOT / "scripts" / "setup-laptop.sh"
+        setup_laptop_ps1 = REPO_ROOT / "scripts" / "setup-laptop.ps1"
 
-        for script in (install_sh, bootstrap_sh, uninstall_sh, REPO_ROOT / "bin" / "agentify-mcp", REPO_ROOT / "bin" / "agentify-approve"):
+        for script in (
+            install_sh,
+            bootstrap_sh,
+            uninstall_sh,
+            setup_laptop_sh,
+            REPO_ROOT / "bin" / "agentify-mcp",
+            REPO_ROOT / "bin" / "agentify-approve",
+        ):
             self.assertTrue(script.exists(), f"Missing {script}")
             raw = script.read_bytes()
             self.assertNotIn(b"\r\n", raw, f"{script.name} must use LF line endings for Ubuntu/Debian")
 
+        self.assertTrue(setup_laptop_ps1.exists(), "Missing setup-laptop.ps1")
+
         install_text = install_sh.read_text(encoding="utf-8")
         self.assertIn("/etc/os-release", install_text)
         self.assertIn("--dry-run", install_text)
+        self.assertIn("--use-invoker-ssh-keys", install_text)
+        self.assertIn("extract_valid_ssh_keys", install_text)
         self.assertIn("/dev/tty", install_text)
         self.assertIn("no-pty,no-port-forwarding,no-X11-forwarding,no-agent-forwarding", install_text)
         self.assertNotIn("NOPASSWD", install_text)
@@ -191,6 +204,67 @@ class TestScriptsTemplatesAndE2E(unittest.TestCase):
             # Verify both hash-chained audit logs
             verify_code = run_cli(["verify-audit"], paths=rt, stdout=io.StringIO(), stderr=io.StringIO())
             self.assertEqual(verify_code, 0)
+
+    def test_setup_laptop_powershell_updates_isolated_temp_home_safely(self):
+        if os.name != "nt":
+            self.skipTest("PowerShell setup script test runs on Windows")
+        ps1 = REPO_ROOT / "scripts" / "setup-laptop.ps1"
+        with tempfile.TemporaryDirectory() as tmp:
+            fake_home = Path(tmp)
+            # Pre-populate existing configs to verify backup & non-destructive merge
+            (fake_home / ".codex").mkdir(parents=True)
+            (fake_home / ".codex" / "config.toml").write_text('model = "gpt-5"\n', encoding="utf-8")
+            (fake_home / ".gemini" / "antigravity").mkdir(parents=True)
+            (fake_home / ".gemini" / "antigravity" / "mcp_config.json").write_text(
+                json.dumps({"mcpServers": {"other": {"command": "node", "args": ["x.js"]}}}),
+                encoding="utf-8",
+            )
+            (fake_home / ".config" / "opencode").mkdir(parents=True)
+            (fake_home / ".config" / "opencode" / "opencode.json").write_text(
+                json.dumps({"mcp": {"other": {"type": "local", "command": ["echo"], "enabled": True}}}),
+                encoding="utf-8",
+            )
+
+            proc = subprocess.run(
+                [
+                    "powershell",
+                    "-NoProfile",
+                    "-ExecutionPolicy",
+                    "Bypass",
+                    "-File",
+                    str(ps1),
+                    "-ServerHost",
+                    "203.0.113.10",
+                    "-HomeDir",
+                    str(fake_home),
+                    "-NewKey",
+                    "-Clients",
+                    "all",
+                    "-SkipPing",
+                ],
+                capture_output=True,
+                text=True,
+                timeout=30,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stdout + "\n" + proc.stderr)
+            self.assertTrue((fake_home / ".ssh" / "id_ed25519_agentify").exists())
+            self.assertTrue((fake_home / ".ssh" / "id_ed25519_agentify.pub").exists())
+            ssh_cfg = (fake_home / ".ssh" / "config").read_text(encoding="utf-8")
+            self.assertIn("Host agentify-server", ssh_cfg)
+            self.assertIn("HostName 203.0.113.10", ssh_cfg)
+
+            codex_toml = (fake_home / ".codex" / "config.toml").read_text(encoding="utf-8")
+            self.assertIn('model = "gpt-5"', codex_toml)
+            self.assertIn("[mcp_servers.agentify]", codex_toml)
+
+            ag_json = json.loads((fake_home / ".gemini" / "antigravity" / "mcp_config.json").read_text(encoding="utf-8"))
+            self.assertIn("other", ag_json["mcpServers"])
+            self.assertIn("agentify", ag_json["mcpServers"])
+
+            oc_json = json.loads((fake_home / ".config" / "opencode" / "opencode.json").read_text(encoding="utf-8"))
+            self.assertIn("other", oc_json["mcp"])
+            self.assertIn("agentify", oc_json["mcp"])
+            self.assertIn("--ssh-pubkey", proc.stdout)
 
 
 if __name__ == "__main__":

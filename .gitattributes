@@ -1,6 +1,7 @@
 # Always keep Unix LF line endings so Ubuntu/Debian scripts never get CRLF
 * text=auto eol=lf
 *.sh text eol=lf
+*.ps1 text eol=crlf
 bin/* text eol=lf
 *.py text eol=lf
 *.json text eol=lf
