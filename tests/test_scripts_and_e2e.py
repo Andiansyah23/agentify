@@ -35,6 +35,10 @@ class TestScriptsTemplatesAndE2E(unittest.TestCase):
             self.assertNotIn(b"\r\n", raw, f"{script.name} must use LF line endings for Ubuntu/Debian")
 
         self.assertTrue(setup_laptop_ps1.exists(), "Missing setup-laptop.ps1")
+        self.assertFalse(
+            setup_laptop_ps1.read_bytes().startswith(b"\xef\xbb\xbf"),
+            "setup-laptop.ps1 must NOT have UTF-8 BOM (breaks irm | iex in PowerShell 5.1)",
+        )
 
         install_text = install_sh.read_text(encoding="utf-8")
         self.assertIn("/etc/os-release", install_text)
@@ -278,7 +282,7 @@ class TestScriptsTemplatesAndE2E(unittest.TestCase):
                     "-ExecutionPolicy",
                     "Bypass",
                     "-Command",
-                    f"Get-Content -LiteralPath '{ps1}' -Raw | Invoke-Expression",
+                    f"[System.IO.File]::ReadAllText('{ps1}', [System.Text.Encoding]::UTF8) | Invoke-Expression",
                 ],
                 capture_output=True,
                 text=True,

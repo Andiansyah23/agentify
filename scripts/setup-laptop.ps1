@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
     Agentify One-Line Laptop Setup (Windows PowerShell 5.1+ / 7+)
 .DESCRIPTION
@@ -48,7 +48,7 @@ function Backup-IfExists {
 
 Write-Host ""
 Write-Host "========================================================================"
-Write-Host "  AGENTIFY — SETUP OTOMATIS LAPTOP (WINDOWS)"
+Write-Host "  AGENTIFY - SETUP OTOMATIS LAPTOP (WINDOWS)"
 Write-Host "========================================================================"
 
 if (-not $ServerHost) {
